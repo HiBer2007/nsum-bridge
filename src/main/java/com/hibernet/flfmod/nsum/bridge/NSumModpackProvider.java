@@ -198,7 +198,6 @@ public final class NSumModpackProvider implements FLFModpackProvider {
         @Override
         public void install(FLFModpackInstallContext context) throws Exception {
             Path versionRoot = context.instanceRoot();
-            Files.createDirectories(versionRoot);
 
             NSumInstance instance = this.instance != null ? this.instance : new NSumInstance();
             if (instance.name == null || instance.name.isBlank()) {
@@ -210,10 +209,14 @@ public final class NSumModpackProvider implements FLFModpackProvider {
             if (!sourceCommit.isBlank() && instance.gitBranch.isBlank()) {
                 instance.gitBranch = sourceGitBranch;
             }
+
+            // 必须先让 FLF/HMCL 安装器接管版本目录：提前写入 .NSUM/icon 会让目录
+            // 变成“未注册但已存在”，openGameBuilderDraft 会直接抛
+            // FileAlreadyExistsException。
+            NSumGameInstaller.ensure(context.repository(), context.instanceId(), instance);
+            Files.createDirectories(versionRoot);
             instance.write(versionRoot);
             NSumInstanceVisuals.ensureIcon(versionRoot);
-
-            NSumGameInstaller.ensure(context.repository(), context.instanceId(), instance);
             int extracted = installEmbedded(context.archive(), versionRoot);
             LOG.info("[NSUM] 实例已创建: {} (pack_format={}, embedded={} 个文件, commit={}, repo={})",
                     versionRoot, packFormat, extracted,

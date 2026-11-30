@@ -132,7 +132,7 @@ class NSumRepoFallbackTest {
                 NSumGit.slugify("https://github.com/HiBer2007/HBNS-V3.git"));
         assertEquals("git_github.com_HiBer2007_HBNS-V3.git",
                 NSumGit.slugify("git@github.com:HiBer2007/HBNS-V3.git"));
-        assertEquals("K__nsum_e2e_repo", NSumGit.slugify("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"));
+        assertEquals("K__NeoServerUpdateModpack_local_nsum_e2e_repo", NSumGit.slugify("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"));
         assertEquals(64, NSumGit.slugify("x".repeat(100)).length());
     }
 
