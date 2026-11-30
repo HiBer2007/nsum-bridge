@@ -161,6 +161,7 @@ public final class NSumBranchWizard {
 
     private void loadGitBranches() {
         page = 0;
+        modpackBranches.clear();
         renderPage();
         List<String> candidates = NSumRepoResolver.candidates(instance);
         if (candidates.isEmpty()) {
@@ -227,9 +228,6 @@ public final class NSumBranchWizard {
                 status.setText("Git 分支 " + loaded.size() + " 个"
                         + (selectedGitBranch.isBlank() ? "" : "，当前选择：" + selectedGitBranch));
                 updateButtons();
-                if (loaded.size() == 1) {
-                    goNext();
-                }
             });
         });
     }
