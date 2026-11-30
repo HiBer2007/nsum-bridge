@@ -122,6 +122,14 @@ public final class NSumSyncTask extends Task<Void> {
             setStage("NSUM：隔离无效 mod " + invalidMods + " 个");
             ui.setStatus("已隔离无效 mod " + invalidMods + " 个，见 mods-invalid/");
         }
+        int duplicates = NSumModValidator.dedupe(versionRoot, line -> {
+            LOG.warn("[NSUM] {}", line);
+            ui.setDetail(line);
+        });
+        if (duplicates > 0) {
+            setStage("NSUM：隔离重复 mod " + duplicates + " 个");
+            ui.setStatus("已隔离重复 mod " + duplicates + " 个，见 mods-duplicates/");
+        }
         ui.finish("同步完成，准备启动游戏…");
         setStage("NSUM：同步完成");
     }
