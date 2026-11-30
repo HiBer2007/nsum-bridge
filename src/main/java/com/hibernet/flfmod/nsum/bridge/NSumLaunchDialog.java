@@ -16,7 +16,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.geometry.Pos;
 import javafx.stage.Window;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -43,6 +45,9 @@ final class NSumLaunchDialog {
     private final AtomicReference<VBox> boxRef = new AtomicReference<>();
     private static volatile VBox launchContainer;
     private static volatile Node selectionPanel;
+    private static volatile StackPane selectionHost;
+    private static volatile Node selectionOriginalCenter;
+    private static volatile javafx.scene.layout.BorderPane selectionBorderPane;
     private volatile boolean mounted;
     private volatile String lastStatus = "准备中…";
     private volatile String lastDetail = "";
@@ -116,34 +121,71 @@ final class NSumLaunchDialog {
         return null;
     }
 
-    /// 把三步选择面板嵌入启动任务对话框（内部对话框，不另开窗口）。
+    /// 把三步选择面板作为启动任务对话框内部的遮罩层（不是新 Stage）。
+    ///
+    /// <p>把对话框 center 包一层 StackPane：底层保留原任务列表，上层是半透明
+    /// 遮罩 + 居中的选择卡片。这样面板有独立空间，不会被任务列表的布局挤压，
+    /// 也不会出现列表盖住状态/按钮的问题。</p>
     static void mountSelectionPanel(Node panel) {
         try {
             Node pane = findLaunchDialog();
-            if (!(pane instanceof javafx.scene.layout.BorderPane borderPane)
-                    || !(borderPane.getCenter() instanceof VBox container)) {
+            if (!(pane instanceof javafx.scene.layout.BorderPane borderPane)) {
                 LOG.warn("[NSUM] 未找到启动对话框容器，无法嵌入分支选择面板");
                 return;
             }
-            launchContainer = container;
+            Node center = borderPane.getCenter();
+            if (center == null) {
+                LOG.warn("[NSUM] 启动对话框没有 center，无法嵌入分支选择面板");
+                return;
+            }
+            if (center instanceof VBox container) {
+                launchContainer = container;
+            }
             if (panel instanceof Region region) {
+                region.setMaxWidth(560);
                 region.setMaxHeight(Region.USE_PREF_SIZE);
             }
-            VBox.setVgrow(panel, Priority.NEVER);
-            container.getChildren().add(0, panel);
-            selectionPanel = panel;
+
+            Region scrim = new Region();
+            scrim.setStyle("-fx-background-color: rgba(0,0,0,0.62);");
+            scrim.setPickOnBounds(true);
+
+            StackPane card = new StackPane(panel);
+            card.setMaxWidth(560);
+            card.setMaxHeight(Region.USE_PREF_SIZE);
+            StackPane.setAlignment(card, Pos.CENTER);
+
+            StackPane overlay = new StackPane(scrim, card);
+            overlay.setPickOnBounds(true);
+
+            StackPane host = new StackPane(center);
+            host.getChildren().add(overlay);
+            borderPane.setCenter(host);
+
+            selectionPanel = overlay;
+            selectionHost = host;
+            selectionOriginalCenter = center;
+            selectionBorderPane = borderPane;
         } catch (Throwable t) {
             LOG.warn("[NSUM] 嵌入分支选择面板失败: {}", t.toString());
         }
     }
 
     static void unmountSelectionPanel() {
-        VBox container = launchContainer;
+        StackPane host = selectionHost;
         Node panel = selectionPanel;
-        if (container != null && panel != null) {
-            container.getChildren().remove(panel);
+        Node center = selectionOriginalCenter;
+        javafx.scene.layout.BorderPane pane = selectionBorderPane;
+        if (host != null && panel != null) {
+            host.getChildren().remove(panel);
+        }
+        if (pane != null && center != null) {
+            pane.setCenter(center);
         }
         selectionPanel = null;
+        selectionHost = null;
+        selectionOriginalCenter = null;
+        selectionBorderPane = null;
     }
 
     void setStatus(String text) {

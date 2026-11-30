@@ -1,0 +1,19 @@
+.nsum-branch-cell {
+    -fx-background-color: transparent;
+    -fx-text-fill: #e6e6e6;
+}
+
+.nsum-branch-cell:hover {
+    -fx-background-color: #353a42;
+    -fx-text-fill: #ffffff;
+}
+
+.nsum-branch-cell:selected {
+    -fx-background-color: #3d6fa8;
+    -fx-text-fill: #ffffff;
+}
+
+.nsum-branch-cell:selected:hover {
+    -fx-background-color: #4a80bd;
+    -fx-text-fill: #ffffff;
+}

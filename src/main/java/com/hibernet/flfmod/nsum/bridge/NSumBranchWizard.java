@@ -84,11 +84,13 @@ public final class NSumBranchWizard {
         root.setPadding(new Insets(8, 12, 2, 12));
         root.setSpacing(4);
         root.setFillWidth(true);
-        root.setStyle("-fx-background-color: rgba(255,255,255,0.04); -fx-background-radius: 4;");
+        root.setPrefWidth(520);
+        root.setMaxWidth(560);
+        root.setStyle("-fx-background-color: #2b2f36; -fx-background-radius: 8; -fx-border-color: #4a4f57; -fx-border-radius: 8; -fx-padding: 14;");
 
         Label title = new Label("NSUM 选择启动分支");
-        title.setStyle("-fx-font-size: 12px; -fx-font-weight: bold;");
-        stepLabel.setStyle("-fx-text-fill: #8a8a8a; -fx-font-size: 10px;");
+        title.setStyle("-fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: #f0f0f0;");
+        stepLabel.setStyle("-fx-text-fill: #b0b0b0; -fx-font-size: 10px;");
         HBox header = new HBox(8, title, stepLabel);
         header.setAlignment(Pos.CENTER_LEFT);
 
@@ -96,16 +98,43 @@ public final class NSumBranchWizard {
         list.setMinHeight(80);
         list.setMaxHeight(140);
         list.setFixedCellSize(26);
-        list.setStyle("-fx-control-inner-background: derive(-fx-base, -8%); -fx-background-color: transparent; -fx-text-fill: -fx-text-base-color;");
+        list.setStyle("-fx-control-inner-background: #23262b; -fx-background-color: #23262b;");
+        var css = NSumBranchWizard.class.getResource("/nsum-branch.css");
+        if (css != null) {
+            list.getStylesheets().add(css.toExternalForm());
+        }
+        list.setCellFactory(view -> new javafx.scene.control.ListCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().remove("nsum-branch-cell");
+                getStyleClass().add("nsum-branch-cell");
+                setText(empty ? null : item);
+            }
+        });
         summaryBox.setVisible(false);
         summaryBox.setManaged(false);
 
         status.setWrapText(true);
         status.setMaxWidth(Double.MAX_VALUE);
         status.setMinHeight(Region.USE_PREF_SIZE);
-        status.setStyle("-fx-text-fill: #8a8a8a; -fx-font-size: 10px;");
+        status.setStyle("-fx-text-fill: #b0b0b0; -fx-font-size: 10px;");
 
         previous.setOnAction(e -> goPrevious());
+        list.getSelectionModel().selectedIndexProperty().addListener((obs, oldIndex, newIndex) -> {
+            if (loading) return;
+            int index = newIndex == null ? -1 : newIndex.intValue();
+            if (page == 0 && index >= 0 && index < gitBranches.size()) {
+                String branch = gitBranches.get(index);
+                if (!branch.equals(selectedGitBranch)) {
+                    modpackBranches.clear();
+                }
+                selectedGitBranch = branch;
+            } else if (page == 1 && index >= 0 && index < modpackBranches.size()) {
+                selectedModpack = modpackBranches.get(index).name();
+            }
+            updateButtons();
+        });
         next.setDefaultButton(true);
         next.setOnAction(e -> goNext());
         reload.setOnAction(e -> reloadCurrentPage());
@@ -348,6 +377,17 @@ public final class NSumBranchWizard {
 
     private void renderPage() {
         boolean listVisible = page < 2;
+        if (page == 0) {
+            list.getItems().setAll(gitBranches);
+            selectGitDefault();
+        } else if (page == 1) {
+            List<String> display = new ArrayList<>();
+            for (BranchOption option : modpackBranches) {
+                display.add(describe(option));
+            }
+            list.getItems().setAll(display);
+            selectModpackDefault();
+        }
         list.setVisible(listVisible);
         list.setManaged(listVisible);
         summaryBox.setVisible(!listVisible);
@@ -388,10 +428,10 @@ public final class NSumBranchWizard {
     private static HBox row(String label, String value) {
         Label key = new Label(label + "：");
         key.setMinWidth(88);
-        key.setStyle("-fx-text-fill: #8a8a8a; -fx-font-size: 10px;");
+        key.setStyle("-fx-text-fill: #b0b0b0; -fx-font-size: 10px;");
         Label text = new Label(value == null ? "" : value);
         text.setWrapText(true);
-        text.setStyle("-fx-font-size: 10px;");
+        text.setStyle("-fx-font-size: 10px; -fx-text-fill: #e6e6e6;");
         HBox box = new HBox(6, key, text);
         box.setAlignment(Pos.CENTER_LEFT);
         return box;
