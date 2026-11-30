@@ -394,6 +394,13 @@ public final class NSumBranchWizard {
         if (page < 2) {
             stepLabel.setText("第 " + (page + 1) + " / 3 步");
             next.setText("下一步");
+            if (page == 0) {
+                status.setText("Git 分支 " + gitBranches.size() + " 个，当前选择："
+                        + (selectedGitBranch.isBlank() ? "（未选择）" : selectedGitBranch));
+            } else {
+                status.setText("整合包分支 " + modpackBranches.size() + " 个，当前选择："
+                        + (selectedModpack.isBlank() ? "（未选择）" : selectedModpack));
+            }
         } else {
             stepLabel.setText("第 3 / 3 步");
             next.setText("开始同步");

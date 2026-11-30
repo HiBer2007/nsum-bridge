@@ -110,11 +110,10 @@ public final class NSumSyncTask extends Task<Void> {
             if (!config.isLaunchOnSyncFailure()) {
                 throw new IOException("NSUM 同步失败: " + result.message());
             }
-        } else if (config.isMclhrSync()) {
-            setStage("NSUM：聚合模组目录（mclhr）");
-            ui.setStatus("聚合模组目录（mclhr）…");
-            NSumMclhr.afterSync(versionRoot, line -> ui.acceptLine(line));
         }
+        // 不再调用 mclhr `mc mods sync --mode link`：Runtime 已经把 mods/ 导出到实例，
+        // 再做一次 link 会与导出的 mods 目录重复（NeoForge 会无条件加载 mods/）。
+        // MCLHR 的内容仓硬链接由 Runtime 的 applyMclhrStore 原地完成；桥接层只保留一份。
         int invalidMods = NSumModValidator.quarantine(versionRoot, line -> {
             LOG.warn("[NSUM] {}", line);
             ui.setDetail(line);

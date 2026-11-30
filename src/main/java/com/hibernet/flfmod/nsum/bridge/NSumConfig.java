@@ -40,7 +40,7 @@ public final class NSumConfig {
     /// 启动前是否弹出「Git 分支 → 整合包分支 → 确认」三步向导。
     private boolean branchWizard = true;
     /// 同步后是否调用 mclhr 的 mod 目录同步（共享库仓 / 多目录聚合）。
-    private boolean mclhrSync = true;
+    private boolean mclhrSync = false;
     /// 指定 java 可执行文件（空 = JAVA_HOME/bin/java.exe 或 PATH 中的 java）。
     private String javaPath = "";
 
