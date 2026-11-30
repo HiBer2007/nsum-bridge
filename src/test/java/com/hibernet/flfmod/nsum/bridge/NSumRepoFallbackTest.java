@@ -122,8 +122,8 @@ class NSumRepoFallbackTest {
                         "git@github.com:HiBer2007/NeoServerUpdateModpack.git"),
                 NSumRepoResolver.cloneCandidates(
                         "https://github.com/HiBer2007/NeoServerUpdateModpack.git"));
-        assertEquals(List.of("K:\\nsum_e2e\\repo"),
-                NSumRepoResolver.cloneCandidates("K:\\nsum_e2e\\repo"));
+        assertEquals(List.of("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"),
+                NSumRepoResolver.cloneCandidates("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"));
     }
 
     @Test
@@ -132,7 +132,7 @@ class NSumRepoFallbackTest {
                 NSumGit.slugify("https://github.com/HiBer2007/HBNS-V3.git"));
         assertEquals("git_github.com_HiBer2007_HBNS-V3.git",
                 NSumGit.slugify("git@github.com:HiBer2007/HBNS-V3.git"));
-        assertEquals("K__nsum_e2e_repo", NSumGit.slugify("K:\\nsum_e2e\\repo"));
+        assertEquals("K__nsum_e2e_repo", NSumGit.slugify("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"));
         assertEquals(64, NSumGit.slugify("x".repeat(100)).length());
     }
 

@@ -151,7 +151,7 @@ class NSumRepoUrlsTest {
         assertEquals("https", NSumRepoUrls.inferType(HTTPS));
         assertEquals("http", NSumRepoUrls.inferType(HTTP));
         assertEquals("ssh", NSumRepoUrls.inferType("ssh://git@github.com/o/r.git"));
-        assertEquals("local", NSumRepoUrls.inferType("K:\\nsum_e2e\\repo"));
+        assertEquals("local", NSumRepoUrls.inferType("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo"));
         assertEquals("local", NSumRepoUrls.inferType("/home/user/repo"));
         assertEquals("", NSumRepoUrls.inferType(""));
     }
@@ -173,7 +173,7 @@ class NSumRepoUrlsTest {
 
     @Test
     void localPathsHaveNoSchemeVariants() {
-        assertTrue(NSumRepoUrls.schemeVariants("K:\\nsum_e2e\\repo").isEmpty());
+        assertTrue(NSumRepoUrls.schemeVariants("K:\\NeoServerUpdateModpack\\local\\nsum_e2e\\repo").isEmpty());
         assertTrue(NSumRepoUrls.schemeVariants("/home/user/repo").isEmpty());
         assertTrue(NSumRepoUrls.schemeVariants("").isEmpty());
     }

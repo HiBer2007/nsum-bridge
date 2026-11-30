@@ -125,7 +125,7 @@ final class NSumE2E {
 
             NSumInstance instance = new NSumInstance();
             instance.name = id;
-            instance.repo = "K:/nsum_e2e_real/repo";
+            instance.repo = "K:/NeoServerUpdateModpack/local/nsum_e2e_real/repo";
             instance.branch = "base";
             instance.gitBranch = "main";
             instance.gameVersion = "1.21.1";
@@ -171,7 +171,7 @@ final class NSumE2E {
 
             NSumInstance instance = new NSumInstance();
             instance.name = id;
-            instance.repo = "K:/nsum_e2e_real/repo";
+            instance.repo = "K:/NeoServerUpdateModpack/local/nsum_e2e_real/repo";
             instance.branch = "base";
             instance.gitBranch = "main";
             instance.gameVersion = "1.21.1";
