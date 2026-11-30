@@ -285,6 +285,15 @@ public final class NSumModpackProvider implements FLFModpackProvider {
                 step.stage(result.success()
                         ? "⑤ 仓库内容同步完成"
                         : "⑤ 同步失败，将在启动时重试：" + result.message());
+                step.progress(0.94);
+                int invalid = NSumModValidator.quarantine(state.versionRoot,
+                        line -> step.stage("⑤ " + line));
+                int duplicates = NSumModValidator.dedupe(state.versionRoot,
+                        line -> step.stage("⑤ " + line));
+                if (invalid > 0 || duplicates > 0) {
+                    state.cleanup = "无效 " + invalid + " 个 / 重复 " + duplicates + " 个";
+                    step.stage("⑤ 已隔离 " + state.cleanup + "（mods-invalid / mods-duplicates）");
+                }
                 step.progress(0.97);
             }));
 
@@ -306,6 +315,7 @@ public final class NSumModpackProvider implements FLFModpackProvider {
             Path versionRoot;
             int files;
             String syncMessage = "";
+            String cleanup = "";
         }
 
         @FunctionalInterface
