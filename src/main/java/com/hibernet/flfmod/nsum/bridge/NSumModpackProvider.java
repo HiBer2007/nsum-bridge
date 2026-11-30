@@ -129,9 +129,8 @@ public final class NSumModpackProvider implements FLFModpackProvider {
     public Object createUpdateTask(String instanceId, FLFGameRepository repository,
                                    Path archive, FLFModpack modpack, Set<String> excludedFiles) {
         if (modpack instanceof NSumModpack nsum) {
-            return Task.runAsync("NSUM: 更新整合包 " + instanceId,
-                    () -> nsum.install(new FLFModpackInstallContext(repository, instanceId,
-                            repository.instanceRoot(instanceId), archive, excludedFiles)));
+            return nsum.createInstallTask(new FLFModpackInstallContext(repository, instanceId,
+                    repository.instanceRoot(instanceId), archive, excludedFiles));
         }
         return null;
     }
@@ -197,44 +196,205 @@ public final class NSumModpackProvider implements FLFModpackProvider {
 
         @Override
         public void install(FLFModpackInstallContext context) throws Exception {
-            Path versionRoot = context.instanceRoot();
+            createInstallTask(context).run();
+        }
 
-            NSumInstance instance = this.instance != null ? this.instance : new NSumInstance();
-            if (instance.name == null || instance.name.isBlank()) {
-                instance.name = NSumInstanceVisuals.decorateName(context.instanceId());
-            }
-            instance.packFormat = packFormat;
-            instance.sourceCommit = sourceCommit;
-            instance.sourceGitBranch = sourceGitBranch;
-            if (!sourceCommit.isBlank() && instance.gitBranch.isBlank()) {
-                instance.gitBranch = sourceGitBranch;
-            }
-
-            // 必须先让 FLF/HMCL 安装器接管版本目录：提前写入 .NSUM/icon 会让目录
-            // 变成“未注册但已存在”，openGameBuilderDraft 会直接抛
-            // FileAlreadyExistsException。
-            NSumGameInstaller.ensure(context.repository(), context.instanceId(), instance);
-            Files.createDirectories(versionRoot);
-            instance.write(versionRoot);
-            NSumInstanceVisuals.ensureIcon(versionRoot);
-            int extracted = installEmbedded(context.archive(), versionRoot);
-            LOG.info("[NSUM] 实例已创建: {} (pack_format={}, embedded={} 个文件, commit={}, repo={})",
-                    versionRoot, packFormat, extracted,
-                    sourceCommit.isBlank() ? "-" : sourceCommit.substring(0,
-                            Math.min(12, sourceCommit.length())), instance.repo());
-
-            if (NSumRuntime.status().installed()) {
-                NSumRuntime.SyncResult result = NSumRuntime.sync(instance, versionRoot);
-                if (!result.success()) {
-                    LOG.warn("[NSUM] 首次同步失败: {}", result.message());
+        /// 把导入拆成独立 Task：HMCL 任务窗口会显示每一步的名称、阶段与进度条。
+        public Task<Void> createInstallTask(FLFModpackInstallContext context) {
+            InstallState state = new InstallState();
+            Task<Void> task = new StepTask("NSUM: 解析整合包", "① 读取 nsum.index.json", step -> {
+                state.versionRoot = context.instanceRoot();
+                state.instance = NSumModpack.this.instance != null
+                        ? NSumModpack.this.instance : new NSumInstance();
+                if (state.instance.name == null || state.instance.name.isBlank()) {
+                    state.instance.name = NSumInstanceVisuals.decorateName(context.instanceId());
                 }
-            } else {
-                LOG.warn("[NSUM] Runtime 未安装，实例只写入了标记；请在 NSUM 页面安装 Runtime 后再启动");
+                state.instance.packFormat = packFormat;
+                state.instance.sourceCommit = sourceCommit;
+                state.instance.sourceGitBranch = sourceGitBranch;
+                if (!sourceCommit.isBlank() && state.instance.gitBranch.isBlank()) {
+                    state.instance.gitBranch = sourceGitBranch;
+                }
+                step.stage("① 清单： " + state.instance.name + " · 游戏 " + gameVersion
+                        + " · 加载器 " + (state.instance.modloader.isBlank() ? "vanilla"
+                        : state.instance.modloader + " " + state.instance.modloaderVersion)
+                        + " · pack_format " + packFormat);
+                step.progress(0.05);
+            });
+
+            task = task.thenComposeAsync(() -> new StepTask("NSUM: 安装游戏与加载器",
+                    "② 准备 Minecraft 与加载器", step -> {
+                step.stage("② 安装 Minecraft " + state.instance.gameVersion + " / "
+                        + (state.instance.modloader.isBlank() ? "vanilla" : state.instance.modloader)
+                        + " " + state.instance.modloaderVersion
+                        + "（HMCL 正在下载游戏、库与加载器，速度取决于网络）");
+                step.progress(0.10);
+                boolean changed = NSumGameInstaller.ensure(context.repository(),
+                        context.instanceId(), state.instance);
+                step.stage(changed
+                        ? "② 游戏/加载器安装完成"
+                        : "② 游戏/加载器已是最新，无需下载");
+                step.progress(0.40);
+            }));
+
+            task = task.thenComposeAsync(() -> new StepTask("NSUM: 写入实例标记",
+                    "③ 写入 .NSUM/instance.json 与图标", step -> {
+                step.stage("③ 写入实例标记与图标");
+                Files.createDirectories(state.versionRoot);
+                state.instance.write(state.versionRoot);
+                NSumInstanceVisuals.ensureIcon(state.versionRoot);
+                step.progress(0.50);
+            }));
+
+            task = task.thenComposeAsync(() -> new StepTask("NSUM: 安装附带文件",
+                    "④ 安装 embedded/overrides 文件", step -> {
+                step.stage("④ 扫描整合包附带文件…");
+                step.progress(0.50);
+                state.files = installEmbedded(context.archive(), state.versionRoot,
+                        (index, total, relative) -> {
+                            step.stage("④ 附带文件 " + index + "/" + total + "：" + relative);
+                            step.progress(0.50 + 0.28 * index / Math.max(1, total));
+                        });
+                step.stage(state.files == 0
+                        ? "④ 没有附带文件，跳过"
+                        : "④ 附带文件完成，共 " + state.files + " 个");
+                step.progress(0.80);
+            }));
+
+            task = task.thenComposeAsync(() -> new StepTask("NSUM: 同步整合包内容",
+                    "⑤ 调用 Runtime 同步仓库", step -> {
+                if (!NSumRuntime.status().installed()) {
+                    step.stage("⑤ 跳过内容同步：Runtime 未安装（可在 NSUM 页面安装）");
+                    step.progress(0.90);
+                    return;
+                }
+                step.stage("⑤ 同步仓库：" + state.instance.repo());
+                step.progress(0.82);
+                NSumRuntime.SyncResult result = NSumRuntime.sync(state.instance,
+                        state.versionRoot, line -> {
+                            String detail = describeRuntimeLine(line);
+                            if (!detail.isBlank()) {
+                                step.stage("⑤ " + detail);
+                            }
+                            Integer percent = runtimePercent(line);
+                            if (percent != null) {
+                                step.progress(0.82 + 0.14 * percent / 100.0);
+                            }
+                        });
+                state.syncMessage = result.message();
+                step.stage(result.success()
+                        ? "⑤ 仓库内容同步完成"
+                        : "⑤ 同步失败，将在启动时重试：" + result.message());
+                step.progress(0.97);
+            }));
+
+            task = task.thenComposeAsync(() -> new StepTask("NSUM: 完成",
+                    "⑥ 导入完成", step -> {
+                step.stage("⑥ 完成：附带文件 " + state.files + " 个 · "
+                        + (state.syncMessage.isBlank() ? "无同步信息" : state.syncMessage));
+                step.progress(1.0);
+                LOG.info("[NSUM] 实例已创建: {} (pack_format={}, embedded={} 个文件, commit={}, repo={})",
+                        state.versionRoot, packFormat, state.files,
+                        sourceCommit.isBlank() ? "-" : sourceCommit.substring(0,
+                                Math.min(12, sourceCommit.length())), state.instance.repo());
+            }));
+            return task;
+        }
+
+        private static final class InstallState {
+            NSumInstance instance;
+            Path versionRoot;
+            int files;
+            String syncMessage = "";
+        }
+
+        @FunctionalInterface
+        private interface StepBody {
+            void run(StepTask task) throws Exception;
+        }
+
+        private static final class StepTask extends Task<Void> {
+            private final String initialStage;
+            private final StepBody body;
+
+            StepTask(String name, String initialStage, StepBody body) {
+                setName(name);
+                this.initialStage = initialStage;
+                this.body = body;
+            }
+
+            @Override
+            public void execute() throws Exception {
+                setStage(initialStage);
+                body.run(this);
+            }
+
+            void stage(String text) {
+                if (text != null && !text.isBlank()) {
+                    setStage(text);
+                }
+            }
+
+            void progress(double value) {
+                updateProgress(Math.max(0.0, Math.min(1.0, value)));
             }
         }
 
-        private int installEmbedded(Path zipFile, Path versionRoot) throws IOException {
-            int count = NSumPackEmbedded.install(zipFile, versionRoot, manifestJson);
+        private static final java.util.regex.Pattern RUNTIME_STEP =
+                java.util.regex.Pattern.compile("\\[([A-Za-z_]+)\\s+(\\d+)%\\]\\s*(.*)");
+        private static final java.util.regex.Pattern RUNTIME_BAR =
+                java.util.regex.Pattern.compile("(\\d+)%\\s*\\|\\s*([^\\[]*)");
+
+        private static Integer runtimePercent(String line) {
+            var matcher = RUNTIME_STEP.matcher(line);
+            if (matcher.find()) {
+                return Integer.parseInt(matcher.group(2));
+            }
+            matcher = RUNTIME_BAR.matcher(line);
+            if (matcher.find()) {
+                return Integer.parseInt(matcher.group(1));
+            }
+            return null;
+        }
+
+        private static String describeRuntimeLine(String line) {
+            if (line == null) return "";
+            var matcher = RUNTIME_STEP.matcher(line);
+            if (matcher.find()) {
+                String stage = switch (matcher.group(1)) {
+                    case "clone" -> "拉取仓库";
+                    case "checkout" -> "切换分支";
+                    case "merge" -> "合并分支";
+                    case "process_files" -> "处理文件";
+                    case "pointer" -> "下载指针文件";
+                    case "config" -> "同步配置";
+                    case "custom_mods" -> "处理自定义模组";
+                    case "finalize" -> "生成版本文件";
+                    case "server_config" -> "同步服务端配置";
+                    case "download" -> "下载";
+                    case "done" -> "完成";
+                    default -> matcher.group(1);
+                };
+                String message = matcher.group(3) == null ? "" : matcher.group(3).trim();
+                return stage + " " + matcher.group(2) + "%" + (message.isBlank() ? "" : " · " + message);
+            }
+            matcher = RUNTIME_BAR.matcher(line);
+            if (matcher.find()) {
+                return matcher.group(1) + "% " + matcher.group(2).trim();
+            }
+            String trimmed = line.trim();
+            if (trimmed.startsWith("[NSUM]")) {
+                trimmed = trimmed.substring(6).trim();
+            }
+            if (trimmed.length() > 90) {
+                trimmed = trimmed.substring(0, 87) + "...";
+            }
+            return trimmed;
+        }
+
+        private int installEmbedded(Path zipFile, Path versionRoot,
+                                    NSumPackEmbedded.Listener listener) throws IOException {
+            int count = NSumPackEmbedded.install(zipFile, versionRoot, manifestJson, listener);
             if (count < 0) {
                 return extractOverrides(zipFile, versionRoot);
             }

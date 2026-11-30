@@ -38,10 +38,20 @@ final class NSumPackEmbedded {
 
     private static final Logger LOG = LogManager.getLogger(NSumPackEmbedded.class);
 
+    /// 附带文件安装进度：文件序号、总数、相对路径、大小。
+    interface Listener {
+        void onFile(int index, int total, String relative);
+    }
+
     private NSumPackEmbedded() {
     }
 
     static int install(Path zipFile, Path versionRoot, String manifestJson) throws IOException {
+        return install(zipFile, versionRoot, manifestJson, null);
+    }
+
+    static int install(Path zipFile, Path versionRoot, String manifestJson,
+                       Listener listener) throws IOException {
         JsonArray embedded = null;
         try {
             JsonObject manifest = JsonParser.parseString(manifestJson).getAsJsonObject();
@@ -56,6 +66,8 @@ final class NSumPackEmbedded {
         }
 
         int count = 0;
+        int index = 0;
+        int total = embedded.size();
         try (ZipFile zip = new ZipFile(zipFile.toFile(), StandardCharsets.UTF_8)) {
             for (JsonElement element : embedded) {
                 if (!element.isJsonObject()) continue;
@@ -63,6 +75,10 @@ final class NSumPackEmbedded {
                 String relative = optString(entry, "path", "");
                 String sha256 = optString(entry, "sha256", "");
                 if (relative.isBlank()) continue;
+                index++;
+                if (listener != null) {
+                    listener.onFile(index, total, relative);
+                }
                 Path destination = versionRoot.resolve(relative).normalize();
                 if (!destination.startsWith(versionRoot)) {
                     LOG.warn("[NSUM] embedded 路径越界，已跳过: {}", relative);
