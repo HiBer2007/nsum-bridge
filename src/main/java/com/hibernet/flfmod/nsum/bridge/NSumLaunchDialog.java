@@ -14,6 +14,8 @@ import javafx.geometry.Insets;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 import org.apache.logging.log4j.LogManager;
@@ -124,6 +126,10 @@ final class NSumLaunchDialog {
                 return;
             }
             launchContainer = container;
+            if (panel instanceof Region region) {
+                region.setMaxHeight(Region.USE_PREF_SIZE);
+            }
+            VBox.setVgrow(panel, Priority.NEVER);
             container.getChildren().add(0, panel);
             selectionPanel = panel;
         } catch (Throwable t) {

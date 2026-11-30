@@ -81,7 +81,9 @@ public final class NSumBranchWizard {
     }
 
     private void build() {
-        root.setPadding(new Insets(10, 14, 4, 14));
+        root.setPadding(new Insets(8, 12, 2, 12));
+        root.setSpacing(4);
+        root.setFillWidth(true);
         root.setStyle("-fx-background-color: rgba(255,255,255,0.04); -fx-background-radius: 4;");
 
         Label title = new Label("NSUM 选择启动分支");
@@ -90,12 +92,17 @@ public final class NSumBranchWizard {
         HBox header = new HBox(8, title, stepLabel);
         header.setAlignment(Pos.CENTER_LEFT);
 
-        list.setPrefHeight(150);
-        list.setMinHeight(120);
+        list.setPrefHeight(120);
+        list.setMinHeight(80);
+        list.setMaxHeight(140);
+        list.setFixedCellSize(26);
+        list.setStyle("-fx-control-inner-background: derive(-fx-base, -8%); -fx-background-color: transparent; -fx-text-fill: -fx-text-base-color;");
         summaryBox.setVisible(false);
         summaryBox.setManaged(false);
 
         status.setWrapText(true);
+        status.setMaxWidth(Double.MAX_VALUE);
+        status.setMinHeight(Region.USE_PREF_SIZE);
         status.setStyle("-fx-text-fill: #8a8a8a; -fx-font-size: 10px;");
 
         previous.setOnAction(e -> goPrevious());
@@ -111,7 +118,8 @@ public final class NSumBranchWizard {
         buttons.setAlignment(Pos.CENTER_RIGHT);
 
         root.getChildren().setAll(header, list, summaryBox, status, buttons);
-        VBox.setVgrow(list, Priority.ALWAYS);
+        VBox.setVgrow(list, Priority.NEVER);
+        VBox.setVgrow(buttons, Priority.NEVER);
 
         NSumLaunchDialog panel = NSumLaunchDialog.mount();
         panel.mountSelectionPanel(root);
