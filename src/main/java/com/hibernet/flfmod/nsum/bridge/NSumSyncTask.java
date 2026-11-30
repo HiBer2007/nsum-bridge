@@ -115,6 +115,14 @@ public final class NSumSyncTask extends Task<Void> {
             ui.setStatus("聚合模组目录（mclhr）…");
             NSumMclhr.afterSync(versionRoot, line -> ui.acceptLine(line));
         }
+        int invalidMods = NSumModValidator.quarantine(versionRoot, line -> {
+            LOG.warn("[NSUM] {}", line);
+            ui.setDetail(line);
+        });
+        if (invalidMods > 0) {
+            setStage("NSUM：隔离无效 mod " + invalidMods + " 个");
+            ui.setStatus("已隔离无效 mod " + invalidMods + " 个，见 mods-invalid/");
+        }
         ui.finish("同步完成，准备启动游戏…");
         setStage("NSUM：同步完成");
     }
