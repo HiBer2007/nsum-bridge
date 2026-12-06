@@ -17,9 +17,12 @@ import com.hibernet.flfmod.uiapi.FLFPage;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.layout.Pane;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jackhuang.hmcl.game.HMCLGameInstance;
 import org.jackhuang.hmcl.ui.SVG;
+import org.jackhuang.hmcl.ui.game.GameSettingsPage;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,11 +54,52 @@ public final class NSumUi {
                         FLFComponents.label("模组共享：Runtime 把 mods 收进 stores/mods 并用硬链接复用（mclhr 兼容）")))));
         api.registerPageButton("nsum", "home", "NSUM 管理", SVG.SETTINGS, "nsum-bridge:home");
 
+        // 对应实例的原生「游戏设置」页：给 NSUM 实例补一个「一直使用」开关。
+        api.onPageCreated(GameSettingsPage.class, NSumUi::injectInstanceSettings);
+
         api.registerSettingsSection(SettingsArea.ABOUT, "NSUM",
                 FLFComponents.card(
                         FLFComponents.label("NSUM Runtime 安装在 .hmcl/nsum/runtime，由 NSUM 页面安装。"),
                         FLFComponents.label("启动 NSUM 实例时先同步仓库内容，同步失败默认中止启动。")));
         LOG.info("[NSUM] GUI 注册完成：分类 nsum / 页面 nsum-bridge:home");
+    }
+
+    /// 原生「游戏设置」页的 NSUM 卡片。只在实例目录里存在 .NSUM 标记时注入。
+    private static void injectInstanceSettings(GameSettingsPage page) {
+        try {
+            java.lang.reflect.Field field = GameSettingsPage.class.getDeclaredField("gameInstance");
+            field.setAccessible(true);
+            Object value = field.get(page);
+            if (!(value instanceof HMCLGameInstance instance)) {
+                return;
+            }
+            Path root = instance.getRepository().getInstanceRoot(instance.getId());
+            NSumInstance.read(root).ifPresent(nsum -> {
+                Pane container = FLFComponents.contentContainer(page);
+                if (container == null || container.lookup("#nsum-branch-memory") != null) {
+                    return;
+                }
+                Node card = FLFComponents.card(
+                        FLFComponents.title("NSUM 启动分支"),
+                        FLFComponents.label("启动分支记忆："
+                                + (nsum.autoBranch
+                                ? "已开启（跳过三步向导）"
+                                : "未开启（每次启动询问）")),
+                        FLFComponents.label("Git 分支：" + emptyAs(nsum.gitBranch, "（未记录）")
+                                + "    整合包分支：" + emptyAs(nsum.branch, "（未记录）")),
+                        FLFComponents.button(
+                                nsum.autoBranch ? "恢复分支向导" : "一直使用当前分支",
+                                () -> toggleAutoBranch(root, nsum)));
+                card.setId("nsum-branch-memory");
+                container.getChildren().add(0, card);
+            });
+        } catch (Throwable t) {
+            LOG.debug("[NSUM] 实例设置卡片注入跳过: {}", t.toString());
+        }
+    }
+
+    private static String emptyAs(String value, String fallback) {
+        return value == null || value.isBlank() ? fallback : value;
     }
 
     private static Node bridgeCard() {
