@@ -51,8 +51,8 @@ public abstract class MixinLauncherHelper {
         if (!versionRoot.resolve(".NSUM").toFile().isDirectory()) {
             return;
         }
-        boolean wizard = NSumInstance.read(versionRoot).isPresent()
-                && NSumConfig.load().isBranchWizard();
+        boolean wizard = NSumInstance.read(versionRoot).map(instance -> !instance.autoBranch)
+                .orElse(false) && NSumConfig.load().isBranchWizard();
         Task<Void> first = wizard
                 ? new NSumBranchSelectTask(FLFGames.wrap(repository), versionId)
                 : new NSumSyncTask(FLFGames.wrap(repository), versionId);

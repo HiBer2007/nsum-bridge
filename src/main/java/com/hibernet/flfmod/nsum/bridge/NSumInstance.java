@@ -52,6 +52,8 @@ public final class NSumInstance {
     public String core = "";
     /// Git 分支（checkout 用；空 = 与整合包分支同名）。
     public String gitBranch = "";
+    /// 用户在分支向导点过「一直使用」：后续启动跳过三步向导，直接使用记住的分支。
+    public boolean autoBranch = false;
     /// 整合包文件结构版本（pack_format；旧包为 1）。
     public int packFormat = 1;
     /// 整合包来源提交（导入时记录，便于追溯与缓存）。
@@ -99,6 +101,7 @@ public final class NSumInstance {
             if (obj.has("branch")) instance.branch = obj.get("branch").getAsString();
             if (obj.has("branchType")) instance.branchType = obj.get("branchType").getAsString();
             if (obj.has("gitBranch")) instance.gitBranch = obj.get("gitBranch").getAsString();
+            if (obj.has("autoBranch")) instance.autoBranch = obj.get("autoBranch").getAsBoolean();
             if (obj.has("packFormat")) instance.packFormat = obj.get("packFormat").getAsInt();
             if (obj.has("sourceCommit")) instance.sourceCommit = obj.get("sourceCommit").getAsString();
             if (obj.has("sourceGitBranch")) instance.sourceGitBranch = obj.get("sourceGitBranch").getAsString();

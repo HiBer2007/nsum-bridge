@@ -18,6 +18,7 @@ import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -57,6 +58,7 @@ public final class NSumBranchWizard {
     private final Button previous = new Button("上一步");
     private final Button next = new Button("下一步");
     private final Button reload = new Button("重新加载");
+    private final Button remember = new Button("一直使用");
     private final Button cancel = new Button("取消");
 
     private final List<String> gitBranches = new ArrayList<>();
@@ -137,13 +139,15 @@ public final class NSumBranchWizard {
         });
         next.setDefaultButton(true);
         next.setOnAction(e -> goNext());
+        remember.setTooltip(new Tooltip("记住当前 Git + 整合包分支，下次启动不再弹出三步向导"));
+        remember.setOnAction(e -> rememberAndAccept());
         reload.setOnAction(e -> reloadCurrentPage());
         cancel.setOnAction(e -> close(null));
         previous.setDisable(true);
 
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox buttons = new HBox(6, reload, spacer, previous, next, cancel);
+        HBox buttons = new HBox(6, reload, remember, spacer, previous, next, cancel);
         buttons.setAlignment(Pos.CENTER_RIGHT);
 
         root.getChildren().setAll(header, list, summaryBox, status, buttons);
@@ -442,6 +446,25 @@ public final class NSumBranchWizard {
         return box;
     }
 
+    /// 保存当前 Git + 整合包分支为实例默认值，并关闭向导。
+    /// 下一次启动 MixinLauncherHelper 看到 autoBranch 后直接走 NSumSyncTask。
+    private void rememberAndAccept() {
+        if (page == 0) {
+            status.setText("请先选完 Git 分支和整合包分支，再点「一直使用」");
+            return;
+        }
+        if (selectedGitBranch.isBlank() || selectedModpack.isBlank()) {
+            status.setText("请先选择 Git 分支和整合包分支");
+            return;
+        }
+        instance.gitBranch = selectedGitBranch;
+        instance.branch = selectedModpack;
+        instance.autoBranch = true;
+        status.setText("已记住分支：Git " + selectedGitBranch + " / 整合包 " + selectedModpack);
+        LOG.info("[NSUM] 记住启动分支：git={}, modpack={}", selectedGitBranch, selectedModpack);
+        accept();
+    }
+
     private void accept() {
         BranchOption option = currentOption();
         NSumBranchSelection selection = new NSumBranchSelection(
@@ -484,6 +507,8 @@ public final class NSumBranchWizard {
         next.setDisable(loading
                 || (page == 0 ? selectedGitBranch.isBlank() : page == 1 ? selectedModpack.isBlank() : false));
         reload.setDisable(loading || page == 2);
+        remember.setDisable(loading || page == 0
+                || (page == 1 && selectedModpack.isBlank()));
         cancel.setDisable(false);
     }
 
