@@ -192,6 +192,11 @@ public final class NSumUi {
                     children.add(FLFComponents.label(
                             root.getFileName() + "  →  " + instance.repo() + " / " + instance.branch
                                     + (instance.lastSync.isBlank() ? "" : "（上次同步 " + instance.lastSync + "）")));
+                    children.add(FLFComponents.label("启动分支记忆："
+                            + (instance.autoBranch ? "已开启（跳过三步向导）" : "未开启（每次启动询问）")));
+                    children.add(FLFComponents.button(
+                            instance.autoBranch ? "恢复分支向导" : "一直使用当前分支",
+                            () -> toggleAutoBranch(root, instance)));
                     children.add(FLFComponents.button(
                             "同步 " + root.getFileName() + " 并生成版本描述",
                             () -> syncOne(root, instance)));
@@ -209,6 +214,29 @@ public final class NSumUi {
 
         children.add(FLFComponents.button("同步全部实例", () -> syncAll(instances)));
         return FLFComponents.card(children.toArray(Node[]::new));
+    }
+
+    private static void toggleAutoBranch(Path root, NSumInstance instance) {
+        if (!instance.autoBranch
+                && (instance.gitBranch.isBlank() || instance.branch.isBlank())) {
+            dialog("请先完成一次三步分支选择（Git 分支 + 整合包分支），再开启「一直使用」。",
+                    "NSUM", FLFDialogs.Type.WARNING);
+            return;
+        }
+        boolean enable = !instance.autoBranch;
+        instance.autoBranch = enable;
+        try {
+            instance.write(root);
+            dialog(enable
+                            ? "已开启「一直使用」：下次启动将直接使用 Git 分支 "
+                                    + instance.gitBranch + " / 整合包分支 " + instance.branch + "。"
+                            : "已恢复三步分支向导：下次启动会重新询问 Git 和整合包分支。",
+                    "NSUM", FLFDialogs.Type.SUCCESS);
+        } catch (Exception e) {
+            LOG.warn("[NSUM] 写入分支记忆失败: {}", e.toString());
+            dialog("写入实例分支记忆失败：" + e.getMessage(),
+                    "NSUM", FLFDialogs.Type.ERROR);
+        }
     }
 
     private static void syncOne(Path root, NSumInstance instance) {
